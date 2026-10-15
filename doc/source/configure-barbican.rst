@@ -327,5 +327,35 @@ Then we can make use of barbican, for example, to make LUKS-encrypted volumes.
 You may reference to `Cinder docs <https://docs.openstack.org/cinder/latest/configuration/block-storage/volume-encryption.html#create-an-encrypted-volume-type>`_
 for sample usage.
 
-You should also make sure, that tenants do have `creator` role assigned
-as it is required to be able to create secrets in Barbican.
+Roles required to use Barbican
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Users need a suitable Keystone role to be able to create secrets in Barbican,
+and which one depends on the release.
+
+Up to and including 2026.1 Barbican uses the legacy policies (it forces
+``enforce_scope`` and ``enforce_new_defaults`` to ``False``). Creating secrets
+requires the ``creator`` role (or ``admin``), ``observer`` gives read-only
+access, and the Keystone ``member`` role alone is not enough. You can either
+assign ``creator`` in each project, or make ``member`` imply it, which applies
+to every project in the cloud:
+
+.. code-block:: console
+
+  # openstack role add --project <project> --user <user> creator
+  # openstack implied role create --implied-role creator member
+
+Starting with 2026.2 Secure RBAC is the default and ``creator`` is no longer
+needed. The roles are ``admin``, ``member`` (enough to create secrets) and
+``reader``, and only project-scoped tokens are accepted. Users relying on
+``creator`` and ``observer`` need ``member`` and ``reader`` before the upgrade.
+Secure RBAC policies are available since Zed (2022.2), so it can be enabled
+earlier with the override below. On 2026.2 the same override with ``False``
+values temporarily brings the (deprecated) legacy policies back:
+
+.. code-block:: yaml
+
+  barbican_config_overrides:
+    oslo_policy:
+      enforce_scope: True
+      enforce_new_defaults: True
